@@ -1,13 +1,12 @@
 # Lista de metas
 
-App desktop em Pyside6 para criar listas de metas com prazo.
+App desktop em Pyside6 para criar listas de metas com prazo, para uma organização dos seus objetivos e metas.
 
 ## Como rodar
 
 Primeiro baixe o arquivo .zip e extraia
 
-Segundo com Python 3.10+:** baixe o código e execute `baixar.bat` (Windows)
-ou `./baixar.sh` (Linux), lembre de colocar o `baixar.sh` como programar nas permições do arquivo.
+Segundo com Python 3.10+
 
 Terceiro rode o ListaDeObjetivos
 
@@ -16,6 +15,10 @@ Terceiro rode o ListaDeObjetivos
  - Criar, editar e excluir listas e metas
  - Exportar e importar listas por JSON
  - Temas claro/escuro
+
+## Para modificação
+
+Quando clonar os arquivos para edição ou para ver eles de forma mais profunda, use dos scripts para baixar os requerimentos dos projeto e criar o ambiente virtual. No linux execute como um programa e de as permissões com `sudo chmod 777 baixar.sh`.
 
 ## Dowload
 
