@@ -14,13 +14,13 @@ QLabel#titulo_inicial{
 QComboBox#temas {
     background-color: #0d1eb5;
     color: #ffffff;
-    width: 40px;
-    height: 30px;
     margin-top: 20px;
     margin-left: 10px;
     margin-right: 10px;
     font-size: 15px;
     padding-left: 10px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QComboBox#temas QAbstractItemView {
@@ -33,7 +33,6 @@ QComboBox#temas QAbstractItemView {
 
 QComboBox#temas QAbstractItemView::item {
     padding-left: 10px;
-    min-height: 25px;
 }
 
 QPushButton#btn_nova_lista{
@@ -42,6 +41,8 @@ QPushButton#btn_nova_lista{
     font-size: 30px;
     margin-top: 110px;
     height: 50px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QPushButton#btn_ver_lista{
@@ -51,6 +52,8 @@ QPushButton#btn_ver_lista{
     margin-top: 10px;
     height: 40px;
     margin-right: 10px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QPushButton#btn_imp_lista{
@@ -59,6 +62,8 @@ QPushButton#btn_imp_lista{
     font-size: 20px;
     margin-top: 10px;
     height: 40px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QWidget#espaco{
@@ -75,7 +80,8 @@ QPushButton#btn_voltar{
     width: 40px;
     height: 30px;
     margin-right: 10px;
-
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QLabel#titulo_lista{ 
@@ -138,18 +144,25 @@ QPushButton#btn_verificar{
     background-color: #13a003;
     color: #000000;
     font-size: 13px;
+    border: 1px solid white;
+    border-radius: 2px;
+
 }
 
 QPushButton#btn_verificar_pendente{
     background-color: #6c6f6c;
     color: #000000;
     font-size: 13px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QPushButton#btn_verificar_erro{
     background-color: #ff0202;
     color: #000000;
     font-size: 13px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QLabel#objetivo{
@@ -161,6 +174,8 @@ QPushButton#btn_editar{
     background-color: #4ff712;
     color: #000000;
     font-size: 13px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QPushButton#btn_nova_meta{
@@ -169,12 +184,16 @@ QPushButton#btn_nova_meta{
     font-size: 18px;
     margin-bottom: 5px;
     margin-top: 10px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QPushButton#btn_deletar_meta{
     background-color: #f21111;
     color: #000000;
     font-size: 13px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QLabel#prazo_final{
@@ -193,6 +212,11 @@ QLabel#titulo_criacao{
 
 QFrame#frame_criacao{
    margin: 10px;
+}
+
+QFrame#frame_criacao QLabel {
+    color: #ffffff;
+    font-size: 14px;
 }
 
 QLineEdit#input_titulo_lista{
@@ -220,6 +244,8 @@ QPushButton#btn_enviar{
     font-size: 15pxpx;
     margin-right: 10px;
     margin-bottom: 8px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
 
 QPushButton#btn_limpar{
@@ -228,4 +254,6 @@ QPushButton#btn_limpar{
     font-size: 15pxpx;
     margin-right: 10px;
     margin-bottom: 8px;
+    border: 1px solid white;
+    border-radius: 2px;
 }
