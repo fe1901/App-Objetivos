@@ -41,6 +41,15 @@ QComboBox#temas QAbstractItemView::item {
  
 }
 
+QComboBox#temas::drop-down{
+    border: none;
+    width: 0px;
+}
+
+QComboBox#temas::down-arrow{
+    image: none;
+}
+
 QPushButton#btn_nova_lista{
     background-color: #b1afb4;
     color: #000000;
@@ -135,6 +144,14 @@ QPushButton#btn_deletar{
     margin-right: 5px;
 }
 
+QPushButton#btn_editar_nome{
+    background-color: #4ff712;
+    color: #000000;
+    font-size: 10px;
+    border-radius: 5px;
+    margin-right: 5px;
+}
+
 /*  Página Objetivos */
 
 QLabel#titulo_metas{
@@ -200,6 +217,18 @@ QPushButton#btn_nova_meta{
     font-size: 18px;
     margin-bottom: 5px;
     margin-top: 10px;
+    margin-left: 10px;
+    border: 1px solid black;
+    border-radius: 2px;
+}
+
+QPushButton#btn_editar_prazo{
+    background-color: #1b27cd;
+    color: #000000;
+    font-size: 18px;
+    margin-bottom: 5px;
+    margin-top: 10px;
+    margin-right: 10px;
     border: 1px solid black;
     border-radius: 2px;
 }

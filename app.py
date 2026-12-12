@@ -54,6 +54,8 @@ class tela_inicial(QtWidgets.QWidget):
         self.temas = QtWidgets.QComboBox()
         self.temas.addItems(["dark", "light"])
         self.temas.setObjectName("temas")
+        self.temas.setMinimumHeight(50)
+        self.temas.setMinimumWidth(60)
         self.temas.currentTextChanged.connect(self.tema_alterado.emit)   
         self.layout.addWidget(self.temas, 0, 0)
         
@@ -153,6 +155,10 @@ class tela_inicial(QtWidgets.QWidget):
                 
                 conexao.commit()
         
+            QtWidgets.QMessageBox.information(self, "Sucesso", "Lista importada com sucesso!")
+            
+            self.ir_para_lista()
+            
         except sqlite3.Error as e:
             QtWidgets.QMessageBox(self, "Erro", f"Erro em importar: {e}")
             return
@@ -193,6 +199,8 @@ class tela_lista(QtWidgets.QWidget):
         self.temas = QtWidgets.QComboBox()
         self.temas.addItems(["dark", "light"])
         self.temas.setObjectName("temas")
+        self.temas.setMinimumHeight(50)
+        self.temas.setMinimumWidth(60)
         self.temas.currentTextChanged.connect(self.tema_alterado.emit)
         self.layout.addWidget(self.temas, 0, 0)
         
@@ -288,6 +296,15 @@ class tela_lista(QtWidgets.QWidget):
                 
                 self.layout_metas.addWidget(self.btn_meta)
                 
+                # ---------- Botão ( Editar o nome ) ----------
+                
+                self.btn_editar_nome = QtWidgets.QPushButton("Editar nome")
+                self.btn_editar_nome.setObjectName("btn_editar_nome")
+                self.btn_editar_nome.setMaximumHeight(30)
+                self.btn_editar_nome.setMaximumWidth(60)
+                self.btn_editar_nome.clicked.connect(lambda checked = False, id_lista=id_lista: self.editar_nome_lista(id_lista))
+                self.layout_metas.addWidget(self.btn_editar_nome)
+
                 # ---------- Botão ( exportar ) ----------
                 
                 self.btn_exportar = QtWidgets.QPushButton("Exportar")
@@ -361,6 +378,30 @@ class tela_lista(QtWidgets.QWidget):
         except sqlite3.Error as e:
             QtWidgets.QMessageBox.critical(self, "Erro", f"Erro para exportar a lista: {e}")
             return
+      
+    # --------- Editar nome da lista ----------
+    
+    def editar_nome_lista(self, id_lista):
+        try:
+            
+            nome, verificacao = QtWidgets.QInputDialog.getText(self,
+            "Editar nome da lista",
+            "Coloque o novo nome da lista:"
+            )
+            
+            if not verificacao:
+                return
+            
+            cursor.execute("UPDATE metas SET titulo = ? WHERE id = ?;", (nome, id_lista,))
+            conexao.commit()
+            
+            self.mostrar_lista_metas()
+            
+            QtWidgets.QMessageBox.information(self, "Sucesso", "Nome da lista editado com sucesso!")
+        
+        except sqlite3.Error as e:
+            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao editar o nome da lista: {e}")
+            return
         
 # ---------- Tela Objetivos ----------
 
@@ -389,6 +430,8 @@ class tela_metas(QtWidgets.QWidget):
         self.temas = QtWidgets.QComboBox()
         self.temas.addItems(["dark", "light"])
         self.temas.setObjectName("temas")
+        self.temas.setMinimumHeight(50)
+        self.temas.setMinimumWidth(60)
         self.temas.currentTextChanged.connect(self.tema_alterado.emit)   
         self.layout.addWidget(self.temas, 0, 0)
         
@@ -431,8 +474,8 @@ class tela_metas(QtWidgets.QWidget):
         self.btn_nova_meta.clicked.connect(self.criar_meta)
         self.btn_nova_meta.setMinimumHeight(40)
         self.btn_nova_meta.setMaximumHeight(50)
-        self.btn_nova_meta.setMinimumWidth(200)
-        self.layout.addWidget(self.btn_nova_meta, 5, 1, 1, 2)
+        self.btn_nova_meta.setMinimumWidth(150)
+        self.layout.addWidget(self.btn_nova_meta, 5, 0)
         
     # ---------- Funções ----------
         
@@ -651,9 +694,9 @@ class tela_metas(QtWidgets.QWidget):
                 self.prazo_final.setObjectName("prazo_final")
                 self.prazo_final.setMinimumHeight(50)
                 self.prazo_final.setWordWrap(True)
-                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
+                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 
-                self.layout.addWidget(self.prazo_final, 5, 3)
+                self.layout.addWidget(self.prazo_final, 5, 1, 1, 2)
 
             elif dias_restantes == 0:
                 
@@ -663,9 +706,9 @@ class tela_metas(QtWidgets.QWidget):
                 self.prazo_final.setObjectName("prazo_final")
                 self.prazo_final.setMinimumHeight(50)
                 self.prazo_final.setWordWrap(True)
-                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
+                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 
-                self.layout.addWidget(self.prazo_final, 5, 3)
+                self.layout.addWidget(self.prazo_final, 5, 1, 1, 2)
                 
             elif dias_restantes < 0:
                 
@@ -675,9 +718,9 @@ class tela_metas(QtWidgets.QWidget):
                 self.prazo_final.setObjectName("prazo_final")
                 self.prazo_final.setMinimumHeight(50)
                 self.prazo_final.setWordWrap(True)
-                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
+                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 
-                self.layout.addWidget(self.prazo_final, 5, 3)
+                self.layout.addWidget(self.prazo_final, 5, 1, 1, 2)
             
             else:
                 
@@ -687,19 +730,65 @@ class tela_metas(QtWidgets.QWidget):
                 self.prazo_final.setObjectName("prazo_final")
                 self.prazo_final.setMinimumHeight(50)
                 self.prazo_final.setWordWrap(True)
-                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
+                self.prazo_final.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 
-                self.layout.addWidget(self.prazo_final, 5, 3)
+                self.layout.addWidget(self.prazo_final, 5, 1, 1, 2)
 
             # --------- Aviso --------
                 
                 QtWidgets.QMessageBox.critical(self, "Erro", f"Erro em mostrar o prazo")
-    
+
+            
+            # --------- Botão ( Editar Prazo ) ----------
+            
+            self.btn_editar_prazo = QtWidgets.QPushButton("Editar Prazo")
+            self.btn_editar_prazo.setObjectName("btn_editar_prazo")
+            self.btn_editar_prazo.setMinimumHeight(40)
+            self.btn_editar_prazo.setMaximumHeight(50)
+            self.btn_editar_prazo.setMinimumWidth(150)
+            self.btn_editar_prazo.clicked.connect(self.editar_prazo)
+            self.layout.addWidget(self.btn_editar_prazo, 5, 3)
             
         except sqlite3.Error as e:
             QtWidgets.QMessageBox.critical(self, "Erro", f"Erro em mostrar o prazo: {e}")
             return
-                                             
+    
+    
+    # --------- Editar Prazo ----------
+    
+    def editar_prazo(self):
+        try:
+            
+            dialog = QtWidgets.QDialog(self)
+            dialog.setWindowTitle("Editar Prazo")
+            
+            layout_dialog = QtWidgets.QVBoxLayout(dialog)
+            
+            campo = QtWidgets.QDateEdit(QtCore.QDate.currentDate())
+            campo.setCalendarPopup(True)
+            layout_dialog.addWidget(campo)
+            
+            botoes = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.StandardButton.Ok 
+            | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+            
+            botoes.accepted.connect(dialog.accept)
+            botoes.rejected.connect(dialog.reject)
+            layout_dialog.addWidget(botoes)
+            
+            if dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+                novo_prazo = campo.date().toString("yyyy-MM-dd")
+                cursor.execute("UPDATE metas SET prazo = ? WHERE id = ?;", (novo_prazo, int(self.id_lista_atual),))
+                conexao.commit()
+                
+                self.mostrar_prazo()
+            else:
+                return
+            
+        except sqlite3.Error as e:
+            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao editar o prazo: {e}")
+            return
+        
 # ---------- Tela Criação de listas ---------- 
 
 class tela_criacao(QtWidgets.QWidget):
@@ -733,6 +822,8 @@ class tela_criacao(QtWidgets.QWidget):
         self.temas = QtWidgets.QComboBox()
         self.temas.addItems(["dark", "light"])
         self.temas.setObjectName("temas")
+        self.temas.setMinimumHeight(50)
+        self.temas.setMinimumWidth(60)
         self.temas.currentTextChanged.connect(self.tema_alterado.emit)
         self.layout.addWidget(self.temas, 0, 0)
         
