@@ -1,6 +1,6 @@
 # Lista de metas
 
-App desktop em Pyside6 para criar listas de metas com prazo, para uma organização dos seus objetivos e metas.
+App desktop em Pyside6 para criar listas de metas e rotinas, para uma organização do seu tempo e seus objetivos.
 
 ## Como rodar
 
@@ -12,7 +12,8 @@ Terceiro rode o ListaDeObjetivos
 
 ## Recursos
 
- - Criar, editar e excluir listas e metas
+ - Criar, editar e excluir listas com metas
+ - Criar, editar e excluir rotinas
  - Exportar e importar listas por JSON
  - Temas claro/escuro
 

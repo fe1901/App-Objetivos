@@ -152,6 +152,14 @@ QPushButton#btn_editar_nome{
     margin-right: 5px;
 }
 
+QPushButton#btn_ir_rotinas{
+    background-color: #1b27cd;
+    color: #000000;
+    font-size: 18px;
+    border: 1px solid black;
+    border-radius: 2px;
+}
+
 /*  Página Objetivos */
 
 QLabel#titulo_metas{
@@ -292,6 +300,95 @@ QPushButton#btn_limpar{
     font-size: 15pxpx;
     margin-right: 10px;
     margin-bottom: 8px;
+    border: 1px solid black;
+    border-radius: 2px;
+}
+
+QComboBox#input_tipo_lista{
+    background-color: #131630;
+    color: #ffffff;
+    font-size: 15px;
+    padding-left: 10px;
+    border: 1px solid black;
+    border-radius: 2px;
+}
+
+QComboBox#input_tipo_lista QAbstractItemView{
+    background-color: #131630;
+    color: #ffffff;
+    selection-background-color: #2d0a4c;
+    selection-color: gray;
+}
+
+QComboBox#input_tipo_lista QAbstractItemView::item {
+    padding-left: 10px;
+}
+
+QComboBox#input_tipo_lista::drop-down{
+    border: none;
+}
+
+QComboBox#input_tipo_lista::down-arrow{
+    image: none;
+}
+
+/* página rotinas */
+
+QLabel#titulo_rotinas{
+    font-size: 20px;
+    margin-top: 10px;
+    color: #ffffff;
+}
+
+QFrame#frame_rotina{
+    margin: 15px;
+}
+
+QTableWidget#tabela_rotina{
+    background-color: #081052;
+    alternate-background-color: #1b27cd;
+    color: #ffffff;
+    gridline-color: #000000;
+    selection-background-color: #ffffff; 
+    selection-color: #000000;
+    outline: 0;
+}
+
+QHeaderView::section {
+    background-color: #131630;
+    color: #ffffff;
+    padding: 8px 10px;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+QTableCornerButton::section {
+    background-color: #131630;
+}
+
+QTextEdit#celula_rotina{
+    background-color: #081052;
+    font-size: 12px;
+    color: #ffffff;
+    border: none;
+}
+
+QPushButton#btn_salvar_rotina{
+    background-color: #1b27cd;
+    color: #000000;
+    font-size: 18px;
+    margin-bottom: 5px;
+    margin-left: 10px;
+    border: 1px solid black;
+    border-radius: 2px;
+}
+
+QPushButton#btn_limpar_rotina{
+    background-color: #1b27cd;
+    color: #000000;
+    font-size: 18px;
+    margin-bottom: 5px;
+    margin-right: 10px;
     border: 1px solid black;
     border-radius: 2px;
 }

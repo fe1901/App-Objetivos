@@ -12,8 +12,6 @@ pasta_localData = QtCore.QStandardPaths.writableLocation(
     QtCore.QStandardPaths.StandardLocation.AppDataLocation
 )
 
-print(pasta_localData)
-
 os.makedirs(pasta_localData, exist_ok=True)
 
 conexao = sqlite3.connect(os.path.join(pasta_localData, "metas.db"))
@@ -26,6 +24,13 @@ CREATE TABLE IF NOT EXISTS metas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     titulo TEXT NOT NULL,
     prazo DATE NOT NULL
+);
+""")
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS rotinas(
+   id INTEGER PRIMARY KEY AUTOINCREMENT,
+   titulo TEXT NOT NULL
 );
 """)
 
@@ -122,45 +127,83 @@ class tela_inicial(QtWidgets.QWidget):
             
             with open(caminho, "r", encoding="utf-8") as arquivo:
                 dados = json.load(arquivo)
+                                
+                if dados["tipo"] == "meta":
                 
-                cursor.execute("SELECT COUNT(*) FROM metas WHERE titulo = ?", (dados["titulo"],))
-                
-                count = cursor.fetchone()[0]
-                
-                if not count == 0:
-                    QtWidgets.QMessageBox.critical(self, "Erro", "Não poder ter duas tabelas com mesmo titulo")
-                    return
-                
-                cursor.execute("INSERT INTO metas (titulo, prazo) VALUES (?, ?);", (dados["titulo"], dados["prazo"],))
-                conexao.commit()
-                
-                cursor.execute("SELECT id FROM metas WHERE titulo = ?", (dados["titulo"],))
-                 
-                id_lista = cursor.fetchone()[0]
-                
-                cursor.execute(f"""
-                    CREATE TABLE IF NOT EXISTS lista_{id_lista} (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        meta TEXT NOT NULL,
-                        id_lista INTEGER,
-                        estado TEXT DEFAULT 'pendente',
-                        FOREIGN KEY (id_lista) REFERENCES metas(id)
-                    );
-                """)
-                
-                for meta in dados["metas"]:
+                    cursor.execute("SELECT COUNT(*) FROM metas WHERE titulo = ?", (dados["titulo"],))
+                    
+                    count = cursor.fetchone()[0]
+                    
+                    if count != 0:
+                        QtWidgets.QMessageBox.critical(self, "Erro", "Não poder ter duas tabelas com mesmo titulo")
+                        return
+                    
+                    cursor.execute("INSERT INTO metas (titulo, prazo) VALUES (?, ?);", (dados["titulo"], dados["prazo"],))
+                    id_lista = cursor.lastrowid
+                    
                     cursor.execute(f"""
-                        INSERT INTO lista_{id_lista} (meta, id_lista, estado) VALUES (?, ?, ?);
-                    """, (meta["meta"], id_lista, meta["estado"]))
+                        CREATE TABLE IF NOT EXISTS lista_{id_lista} (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            meta TEXT NOT NULL,
+                            id_lista INTEGER,
+                            estado TEXT DEFAULT 'pendente',
+                            FOREIGN KEY (id_lista) REFERENCES metas(id)
+                        );
+                    """)
+                    
+                    for meta in dados["metas"]:
+                        cursor.execute(f"""
+                            INSERT INTO lista_{id_lista} (meta, id_lista, estado) VALUES (?, ?, ?);
+                        """, (meta["meta"], id_lista, meta["estado"]))
+                    
+                    conexao.commit()
+            
+                    QtWidgets.QMessageBox.information(self, "Sucesso", "Lista importada com sucesso!")
                 
-                conexao.commit()
-        
-            QtWidgets.QMessageBox.information(self, "Sucesso", "Lista importada com sucesso!")
-            
-            self.ir_para_lista()
-            
-        except sqlite3.Error as e:
-            QtWidgets.QMessageBox(self, "Erro", f"Erro em importar: {e}")
+                
+                
+                elif dados["tipo"] == "rotina":
+                    
+                    cursor.execute("SELECT COUNT(*) FROM rotinas WHERE titulo = ?", (dados["titulo"],))                
+                    count = cursor.fetchone()[0]
+                                        
+                    if count != 0:
+                        QtWidgets.QMessageBox.critical(self, "Erro", "Não poder ter duas tabelas com mesmo titulo")
+                        return
+                    
+                    cursor.execute("INSERT INTO rotinas (titulo) VALUES (?);", (dados["titulo"],))                    
+                    id_rotina= cursor.lastrowid
+                    
+                    cursor.execute(f"""
+                        CREATE TABLE IF NOT EXISTS lista_rotinas_{id_rotina} (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            id_rotina INTEGER,
+                            segunda TEXT NULL,
+                            terca TEXT NULL,
+                            quarta TEXT NULL,
+                            quinta TEXT NULL,
+                            sexta TEXT NULL,
+                            sabado TEXT NULL,
+                            domingo TEXT NULL,
+                            FOREIGN KEY (id_rotina) REFERENCES rotinas(id)
+                        );
+                    """)
+                    
+                    
+                    for dia in dados["dias"]:
+                        cursor.execute(f"""
+                            INSERT INTO lista_rotinas_{id_rotina} (id_rotina, segunda, terca, quarta, quinta, sexta, sabado, domingo) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                        """, (id_rotina, dia["segunda"], dia["terca"], dia["quarta"], dia["quinta"], dia["sexta"], dia["sabado"], dia["domingo"]))
+                    
+                    conexao.commit()
+                    QtWidgets.QMessageBox.information(self, "Sucesso", "Rotina importada importada com sucesso!")
+                    
+                
+                self.ir_para_lista()
+                
+        except (sqlite3.Error, KeyError, ValueError, json.JSONDecodeError, OSError) as e:
+            conexao.rollback()
+            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro em importar: {e}")
             return
         
 # ---------- Tela Lista ----------
@@ -168,13 +211,13 @@ class tela_inicial(QtWidgets.QWidget):
 class tela_lista(QtWidgets.QWidget):
     tema_alterado = QtCore.Signal(str)
     lista_atual = QtCore.Signal(int)
+    rotina_atual = QtCore.Signal(int)
     
     def __init__(self, stack):
         super().__init__()
         
         self.stack = stack
-        
-        self.stack.currentChanged.connect(self.mostrar_lista_metas) 
+        self.stack.currentChanged.connect(self.mostrar_lista_metas)
                     
         self.layout = QtWidgets.QGridLayout(self)
         self.layout.setSpacing(0)
@@ -222,7 +265,7 @@ class tela_lista(QtWidgets.QWidget):
         self.scroll_lista.setWidget(self.frame_listas)
         
         self.layout_listas = QtWidgets.QVBoxLayout(self.frame_listas)
-        self.layout_listas.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter | QtCore.Qt.AlignmentFlag.AlignTop)
+        self.layout_listas.setAlignment(QtCore.Qt.AlignmentFlag.AlignHCenter)
         
         # ---------- Chamada da função ----------
         
@@ -237,30 +280,35 @@ class tela_lista(QtWidgets.QWidget):
         self.lista_atual.emit(id_lista)
         self.stack.setCurrentIndex(2)
        
-
+    def ir_para_rotinas(self, id_rotina):
+        self.rotina_atual.emit(id_rotina)
+        self.stack.setCurrentIndex(4)
+    
     def voltar_para_inicial(self):
         self.stack.setCurrentIndex(0)
+    
+    # ---------- Limpar Layout ----------
+    
+    def limpar_layout(self,layout):
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+            elif item.layout() is not None:
+                self.limpar_layout(item.layout())
         
     # ---------- Mostrar Lista de Metas ----------
     
     def mostrar_lista_metas(self):
         
-        def limpar_layout(layout):
-            while layout.count():
-                item = layout.takeAt(0)
-                widget = item.widget()
-                if widget is not None:
-                    widget.deleteLater()
-                elif item.layout() is not None:
-                    limpar_layout(item.layout())
+        self.limpar_layout(self.layout_listas)
         
         try:
             
             cursor.execute("SELECT titulo, id FROM metas;")
 
             nomes_id_listas = cursor.fetchall()
-            
-            limpar_layout(self.layout_listas)
                         
             if not nomes_id_listas and self.layout_listas.count() == 0:
                 
@@ -302,7 +350,7 @@ class tela_lista(QtWidgets.QWidget):
                 self.btn_editar_nome.setObjectName("btn_editar_nome")
                 self.btn_editar_nome.setMaximumHeight(30)
                 self.btn_editar_nome.setMaximumWidth(60)
-                self.btn_editar_nome.clicked.connect(lambda checked = False, id_lista=id_lista: self.editar_nome_lista(id_lista))
+                self.btn_editar_nome.clicked.connect(lambda checked = False, id_lista=id_lista, tipo="meta": self.editar_nome_lista(id_lista,tipo))
                 self.layout_metas.addWidget(self.btn_editar_nome)
 
                 # ---------- Botão ( exportar ) ----------
@@ -311,7 +359,7 @@ class tela_lista(QtWidgets.QWidget):
                 self.btn_exportar.setObjectName("btn_exportar")
                 self.btn_exportar.setMaximumHeight(30)
                 self.btn_exportar.setMaximumWidth(60)
-                self.btn_exportar.clicked.connect(lambda checked = False, id_lista= id_lista: self.exportar(id_lista))
+                self.btn_exportar.clicked.connect(lambda checked = False, id_lista= id_lista, tipo="meta": self.exportar(id_lista, tipo))
                 self.layout_metas.addWidget(self.btn_exportar)
                                 
                 # ---------- Botão ( Deletar ) ----------
@@ -320,9 +368,17 @@ class tela_lista(QtWidgets.QWidget):
                 self.btn_deletar.setObjectName("btn_deletar")
                 self.btn_deletar.setMaximumWidth(30)
                 self.btn_deletar.setMaximumHeight(30)
-                self.btn_deletar.clicked.connect(lambda checked = False, id_lista=id_lista: self.deletar_lista(id_lista))
+                self.btn_deletar.clicked.connect(lambda checked = False, id_lista=id_lista, tipo="meta": self.deletar_lista(id_lista, tipo))
                 self.layout_metas.addWidget(self.btn_deletar)
-               
+            
+                # ---------- Botão ( Ir para as rotinas ) ----------
+                    
+            self.btn_ir_rotinas = QtWidgets.QPushButton("Ir para as rotinas")
+            self.btn_ir_rotinas.setObjectName("btn_ir_rotinas")
+            self.btn_ir_rotinas.setMinimumHeight(40)
+            self.btn_ir_rotinas.setMinimumWidth(200)
+            self.btn_ir_rotinas.clicked.connect(self.mostrar_rotinas)
+            self.layout_listas.addWidget(self.btn_ir_rotinas, alignment=QtCore.Qt.AlignmentFlag.AlignCenter | QtCore.Qt.AlignmentFlag.AlignBottom)  
             
         except sqlite3.Error as e:
             QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao buscar as metas: {e}")
@@ -330,58 +386,128 @@ class tela_lista(QtWidgets.QWidget):
     
     # ---------- Deletar Lista ----------
     
-    def deletar_lista(self, id_lista):
-        try:
-            
-            cursor.execute(f"DROP TABLE IF EXISTS lista_{id_lista};")
-            cursor.execute("DELETE FROM metas WHERE id = ?;", (id_lista,))
-            conexao.commit()
-            
-            self.mostrar_lista_metas()
-            
-        except sqlite3.Error as e:
-            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao deletar a lista: {e}")
+    def deletar_lista(self, id_lista, tipo):
+        
+        valores_input = {
+            "Não" : False,
+            "Sim" : True
+        }
+        
+        valor, verificacao = QtWidgets.QInputDialog.getItem(self,
+            "Confirmação",
+            "Quer mesmo excluir ?",
+            list(valores_input.keys()),
+            0,
+            False)
+        
+        if not verificacao:
             return
-    
+        
+        valor = valores_input[valor]
+
+        if valor is False:
+            return
+        if valor is True:
+            try:
+                if tipo == "meta":
+                    cursor.execute(f"DROP TABLE IF EXISTS lista_{id_lista};")
+                    cursor.execute("DELETE FROM metas WHERE id = ?;", (id_lista,))
+                    conexao.commit()
+                    
+                    self.mostrar_lista_metas()
+                    QtWidgets.QMessageBox.information(self, "Sucesso", "Sucesso em apagar a lista")
+                elif tipo == "rotina":
+                    cursor.execute(f"DROP TABLE IF EXISTS lista_rotinas_{id_lista};")
+                    cursor.execute("DELETE FROM rotinas WHERE id = ?;", (id_lista,))
+                    conexao.commit()
+                    
+                    self.mostrar_rotinas()
+                    QtWidgets.QMessageBox.information(self, "Sucesso", "Sucesso em apagar a rotina")
+                else:
+                    return
+                
+            except sqlite3.Error as e:
+                QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao deletar a lista: {e}")
+                return
+        
     # ---------- Exportar -----------
     
-    def exportar(self, id_lista):
+    def exportar(self, id_lista, tipo):
         
-        try:
-            
-            cursor.execute("SELECT titulo, prazo FROM metas WHERE id = ?", (id_lista,))
-            titulo, prazo = cursor.fetchone()
-            
-            cursor.execute(f"SELECT meta, estado FROM lista_{int(id_lista)}")
-            metas = [{"meta": meta, "estado": estado} for meta, estado in cursor.fetchall()]
-            
-            dados = {
-                "titulo": titulo,
-                "prazo": prazo,
-                "metas": metas,
-            }
-            
-            caminho, _ = QtWidgets.QFileDialog.getSaveFileName(
-                self,
-                "Salvar lista",
-                "lista.json",
-                "Arquivos JSON (*.json)",
-            )
-            
-            if not caminho:
+        if tipo == "meta":
+            try:
+                
+                cursor.execute("SELECT titulo, prazo FROM metas WHERE id = ?", (id_lista,))
+                titulo, prazo = cursor.fetchone()
+                
+                cursor.execute(f"SELECT meta, estado FROM lista_{int(id_lista)}")
+                metas = [{"meta": meta, "estado": estado} for meta, estado in cursor.fetchall()]
+                
+                dados = {
+                    "tipo" : "meta",
+                    "titulo": titulo,
+                    "prazo": prazo,
+                    "metas": metas,
+                }
+                
+                caminho, _ = QtWidgets.QFileDialog.getSaveFileName(
+                    self,
+                    "Salvar lista",
+                    "lista.json",
+                    "Arquivos JSON (*.json)",
+                )
+                
+                if not caminho:
+                    return
+                
+                with open(caminho, "w", encoding="utf-8") as arquivo:
+                    json.dump(dados, arquivo, ensure_ascii=False, indent=4)
+                
+                
+            except sqlite3.Error as e:
+                QtWidgets.QMessageBox.critical(self, "Erro", f"Erro para exportar a lista: {e}")
+                return
+        elif tipo == "rotina":
+            try:
+                cursor.execute("SELECT titulo FROM rotinas WHERE id = ?", (id_lista,))
+                titulo = cursor.fetchone()[0]
+
+                cursor.execute(f"SELECT segunda, terca, quarta, quinta, sexta, sabado, domingo FROM lista_rotinas_{int(id_lista)}")
+                dias = [{"segunda" : segunda,
+                         "terca": terca,
+                         "quarta": quarta,
+                         "quinta": quinta,
+                         "sexta": sexta,
+                         "sabado": sabado,
+                         "domingo": domingo} for segunda, terca, quarta, quinta, sexta, sabado, domingo in cursor.fetchall()]
+
+                dados = {
+                    "tipo": "rotina",
+                    "titulo": titulo,
+                    "dias": dias
+                }
+
+                caminho, _ = QtWidgets.QFileDialog.getSaveFileName(
+                    self,
+                    "Salvar lista",
+                    "rotina.json",
+                    "Arquivos JSON (*.json)",
+                )
+
+                if not caminho:
+                    return
+
+                with open(caminho, "w", encoding="utf-8") as arquivo:
+                    json.dump(dados, arquivo, ensure_ascii=False, indent=4)
+
+
+            except sqlite3.Error as e:
+                QtWidgets.QMessageBox.critical(self, "Erro", f"Erro para exportar a lista: {e}")
                 return
             
-            with open(caminho, "w", encoding="utf-8") as arquivo:
-                json.dump(dados, arquivo, ensure_ascii=False, indent=4)
-            
-            
-        except sqlite3.Error as e:
-            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro para exportar a lista: {e}")
-            return
-      
     # --------- Editar nome da lista ----------
     
-    def editar_nome_lista(self, id_lista):
+    def editar_nome_lista(self, id_lista, tipo):
         try:
             
             nome, verificacao = QtWidgets.QInputDialog.getText(self,
@@ -392,17 +518,111 @@ class tela_lista(QtWidgets.QWidget):
             if not verificacao:
                 return
             
-            cursor.execute("UPDATE metas SET titulo = ? WHERE id = ?;", (nome, id_lista,))
-            conexao.commit()
-            
-            self.mostrar_lista_metas()
-            
-            QtWidgets.QMessageBox.information(self, "Sucesso", "Nome da lista editado com sucesso!")
+            if tipo == "meta":
+                cursor.execute("UPDATE metas SET titulo = ? WHERE id = ?;", (nome, id_lista,))
+                conexao.commit()
+                
+                self.mostrar_lista_metas()
+                
+                QtWidgets.QMessageBox.information(self, "Sucesso", "Nome da lista editado com sucesso!")
+            elif tipo == "rotina":
+                cursor.execute("UPDATE rotinas SET titulo = ? WHERE id = ?;", (nome, id_lista,))
+                conexao.commit()
+                                
+                self.mostrar_rotinas()
+                                
+                QtWidgets.QMessageBox.information(self, "Sucesso", "Nome da rotina editado com sucesso!")
         
         except sqlite3.Error as e:
-            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao editar o nome da lista: {e}")
+            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao editar o nome : {e}")
             return
+    
+    # --------- Mostrar rotinas ---------
+    
+    def mostrar_rotinas(self):
         
+        self.limpar_layout(self.layout_listas)
+        
+        try:
+            
+            cursor.execute('''SELECT titulo, id FROM rotinas''')
+            
+            nomes_id_listas = cursor.fetchall()
+                                    
+            if not nomes_id_listas and self.layout_listas.count() == 0:
+                
+                self.sem_metas = QtWidgets.QLabel("Nenhuma rotina cadastrada.")
+                self.sem_metas.setObjectName("sem_metas")
+                self.layout_listas.addWidget(self.sem_metas, alignment=QtCore.Qt.AlignmentFlag.AlignCenter | QtCore.Qt.AlignmentFlag.AlignTop)
+            
+            for lista in nomes_id_listas:
+                nome_rotina = lista[0]
+                id_rotina = lista[1]
+        
+                # --------- Frame ( Metas ) ----------
+                        
+                self.frame_metas = QtWidgets.QFrame()
+                self.frame_metas.setObjectName("frame_metas")
+                self.frame_metas.setMaximumHeight(70)
+                self.frame_metas.setMaximumWidth(900)
+                self.frame_metas.setSizePolicy(
+                    QtWidgets.QSizePolicy.Policy.Expanding,
+                    QtWidgets.QSizePolicy.Policy.Minimum,
+                )
+                self.layout_listas.addWidget(self.frame_metas)
+            
+                
+                self.layout_metas = QtWidgets.QHBoxLayout(self.frame_metas)
+                
+                # ---------- Botão ( Meta ) ----------
+                    
+                self.btn_meta = QtWidgets.QPushButton(nome_rotina)
+                self.btn_meta.setObjectName("btn_meta")
+                self.btn_meta.setMaximumHeight(50)
+                self.btn_meta.clicked.connect(lambda checked = False, id_rotina=id_rotina: self.ir_para_rotinas(id_rotina))
+                
+                self.layout_metas.addWidget(self.btn_meta)
+                
+                # ---------- Botão ( Editar o nome ) ----------
+                
+                self.btn_editar_nome = QtWidgets.QPushButton("Editar nome")
+                self.btn_editar_nome.setObjectName("btn_editar_nome")
+                self.btn_editar_nome.setMaximumHeight(30)
+                self.btn_editar_nome.setMaximumWidth(60)
+                self.btn_editar_nome.clicked.connect(lambda checked = False, id_lista=id_rotina, tipo="rotina": self.editar_nome_lista(id_lista,tipo))
+                self.layout_metas.addWidget(self.btn_editar_nome)
+        
+                # ---------- Botão ( exportar ) ----------
+                
+                self.btn_exportar = QtWidgets.QPushButton("Exportar")
+                self.btn_exportar.setObjectName("btn_exportar")
+                self.btn_exportar.setMaximumHeight(30)
+                self.btn_exportar.setMaximumWidth(60)
+                self.btn_exportar.clicked.connect(lambda checked = False, id_lista= id_rotina, tipo="rotina": self.exportar(id_lista, tipo))
+                self.layout_metas.addWidget(self.btn_exportar)
+                                
+                # ---------- Botão ( Deletar ) ----------
+                
+                self.btn_deletar = QtWidgets.QPushButton("X")
+                self.btn_deletar.setObjectName("btn_deletar")
+                self.btn_deletar.setMaximumWidth(30)
+                self.btn_deletar.setMaximumHeight(30)
+                self.btn_deletar.clicked.connect(lambda checked = False, id_lista=id_rotina, tipo="rotina": self.deletar_lista(id_lista,tipo))
+                self.layout_metas.addWidget(self.btn_deletar)
+                           
+                # ---------- Botão ( Ir para as rotinas ) ----------
+                                
+            self.btn_ir_rotinas = QtWidgets.QPushButton("Ir para as listas")
+            self.btn_ir_rotinas.setObjectName("btn_ir_rotinas")
+            self.btn_ir_rotinas.setMinimumHeight(40)
+            self.btn_ir_rotinas.setMinimumWidth(200)
+            self.btn_ir_rotinas.clicked.connect(self.mostrar_lista_metas)
+            self.layout_listas.addWidget(self.btn_ir_rotinas, alignment=QtCore.Qt.AlignmentFlag.AlignCenter | QtCore.Qt.AlignmentFlag.AlignBottom)  
+                                   
+        except sqlite3.Error as e:
+            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao buscar as metas: {e}")
+            return
+                
 # ---------- Tela Objetivos ----------
 
 class tela_metas(QtWidgets.QWidget):
@@ -442,7 +662,7 @@ class tela_metas(QtWidgets.QWidget):
         self.btn_voltar.clicked.connect(self.voltar_para_lista)
         self.layout.addWidget(self.btn_voltar, 0, 3)
         
-        # --------- Scroll das metas ------------
+        # --------- Scroll ( Metas ) ------------
         
         self.scroll_metas = QtWidgets.QScrollArea()
         self.scroll_metas.setObjectName("scroll_metas")
@@ -625,7 +845,6 @@ class tela_metas(QtWidgets.QWidget):
             return               
     
     # --------- Criar Meta -----------
-    
     def criar_meta(self):
         
         meta_nova, confirmacao = QtWidgets.QInputDialog.getText(self, "Nova meta", "Nome da meta: ")
@@ -753,7 +972,6 @@ class tela_metas(QtWidgets.QWidget):
             QtWidgets.QMessageBox.critical(self, "Erro", f"Erro em mostrar o prazo: {e}")
             return
     
-    
     # --------- Editar Prazo ----------
     
     def editar_prazo(self):
@@ -787,8 +1005,7 @@ class tela_metas(QtWidgets.QWidget):
             
         except sqlite3.Error as e:
             QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao editar o prazo: {e}")
-            return
-        
+            return     
 # ---------- Tela Criação de listas ---------- 
 
 class tela_criacao(QtWidgets.QWidget):
@@ -798,7 +1015,11 @@ class tela_criacao(QtWidgets.QWidget):
         super().__init__()
         
         self.stack = stack
-        
+        self.tipos_lista = {
+            "Metas": "metas",
+            "Rotinas": "rotinas"
+        }
+    
         self.layout = QtWidgets.QGridLayout(self)
         self.layout.setSpacing(0)
         self.layout.setContentsMargins(0,0,0,0)
@@ -843,7 +1064,16 @@ class tela_criacao(QtWidgets.QWidget):
         self.input_titulo_lista.setPlaceholderText("Digite o título da lista")
         self.layout_criacao.addRow("Título da Lista:", self.input_titulo_lista)
         
-         # ---------- Campo ( Metas da Lista ) ----------
+        # ---------- Campo ( Tipo de Lista ) ----------
+        
+        self.input_tipo_lista = QtWidgets.QComboBox()
+        self.input_tipo_lista.setObjectName("input_tipo_lista")
+        self.input_tipo_lista.addItems(list(self.tipos_lista.keys()))
+        self.input_tipo_lista.setMinimumHeight(30)
+        self.input_tipo_lista.currentTextChanged.connect(self.travar_destravar_campos)
+        self.layout_criacao.addRow("Tipo de Lista:", self.input_tipo_lista)
+        
+        # ---------- Campo ( Metas da Lista ) ----------
         
         self.input_meta = QtWidgets.QTextEdit()
         self.input_meta.setObjectName("input_meta")
@@ -911,44 +1141,327 @@ class tela_criacao(QtWidgets.QWidget):
         if not self.validar_campos():
             return
         
-        titulo = self.input_titulo_lista.text()
-        metas = self.input_meta.toPlainText().split(",")
-        prazo = self.input_prazo.date().toString("yyyy-MM-dd")
+        tipo = self.tipos_lista[self.input_tipo_lista.currentText()]
         
-        try:
-            cursor.execute("""
-                INSERT INTO metas (titulo, prazo) VALUES (?, ?);          
-            """, (titulo, prazo))
+        
+        if tipo == "metas":
+            titulo = self.input_titulo_lista.text().strip()
+            metas = self.input_meta.toPlainText().split(",")
+            prazo = self.input_prazo.date().toString("yyyy-MM-dd")
             
-            cursor.execute("SELECT id FROM metas WHERE titulo = ?", (titulo,))
-            id_lista = cursor.fetchone()[0]
-            
-            cursor.execute(f"""
-                CREATE TABLE IF NOT EXISTS lista_{id_lista} (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    meta TEXT NOT NULL,
-                    id_lista INTEGER,
-                    estado TEXT DEFAULT 'pendente',
-                    FOREIGN KEY (id_lista) REFERENCES metas(id)
-                );
-            """)
-            
-            for meta in metas:
-                cursor.execute(f"""
-                    INSERT INTO lista_{id_lista} (meta, id_lista) VALUES (?, ?);
-                """, (meta, id_lista))
+            try:
                 
+                cursor.execute("""
+                    SELECT titulo FROM metas WHERE titulo = ?""", (titulo,))
+                
+                verificacao = cursor.fetchall()
+                
+                if  len(verificacao) == 0:
+                    cursor.execute("""
+                        INSERT INTO metas (titulo, prazo) VALUES (?, ?);
+                    """, (titulo, prazo))
+                    
+                    cursor.execute("SELECT id FROM metas WHERE titulo = ?", (titulo,))
+                    id_lista = cursor.fetchone()[0]
+                    
+                    cursor.execute(f"""
+                        CREATE TABLE IF NOT EXISTS lista_{id_lista} (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            meta TEXT NOT NULL,
+                            id_lista INTEGER,
+                            estado TEXT DEFAULT 'pendente',
+                            FOREIGN KEY (id_lista) REFERENCES metas(id)
+                        );
+                    """)
+                    
+                    for meta in metas:
+                        cursor.execute(f"""
+                            INSERT INTO lista_{id_lista} (meta, id_lista) VALUES (?, ?);
+                        """, (meta, id_lista))
+                        
+                    conexao.commit()
+                    
+                    QtWidgets.QMessageBox.information(self, "Sucesso", "Lista de metas criada com sucesso!")
+                else:
+                    QtWidgets.QMessageBox.critical(self, "Erro", "Já existe uma lista com esse nome")
+                    return
+            except sqlite3.Error as e:
+                QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao criar a lista: {e}")
+                return
             
-        except sqlite3.Error as e:
-            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao criar a lista: {e}")
-            print("Erro ao criar a lista:", e)
+        elif tipo == "rotinas":
+            titulo = self.input_titulo_lista.text().strip()
+            
+            try:
+                cursor.execute("""
+                    INSERT INTO rotinas (titulo) VALUES (?);
+                """, (titulo,))
+                
+                cursor.execute("SELECT id FROM rotinas WHERE titulo = ?", (titulo,))
+                id_lista = cursor.fetchone()[0]
+                
+                cursor.execute(f"""
+                    CREATE TABLE IF NOT EXISTS lista_rotinas_{id_lista} (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id_rotina INTEGER,
+                        segunda TEXT NULL,
+                        terca TEXT NULL,
+                        quarta TEXT NULL,
+                        quinta TEXT NULL,
+                        sexta TEXT NULL,
+                        sabado TEXT NULL,
+                        domingo TEXT NULL,
+                        FOREIGN KEY (id_rotina) REFERENCES rotinas(id)
+                    );
+                """)
+                
+                for i in range(10):
+                    cursor.execute(f"""
+                        INSERT INTO lista_rotinas_{id_lista} (id_rotina) VALUES (?);
+                    """, (id_lista,))
+                
+                conexao.commit()
+                
+                QtWidgets.QMessageBox.information(self, "Sucesso", "Rotina criada com sucesso!")
+                
+            except sqlite3.Error as e:
+                QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao criar a lista: {e}")
+                print(f"Erro ao criar a lista: {e}")
+                return
+        else:
+            QtWidgets.QMessageBox.critical(self, "Erro", "Tipo de lista inválido.")
             return
-        
-        conexao.commit()
 
         self.limpar_campos()
         self.stack.setCurrentIndex(0)
-         
+
+    # ----------- Travar Campos ----------
+    
+    def travar_destravar_campos(self, texto):
+        if texto == "Metas":
+            self.input_meta.setReadOnly(False)
+            self.input_prazo.setReadOnly(False)
+        elif texto == "Rotinas":
+            self.input_meta.setReadOnly(True)
+            self.input_prazo.setReadOnly(True)
+        else:
+            return
+# ---------- Tela Rotinas -----------
+
+class tela_rotinas(QtWidgets.QWidget):
+    tema_alterado = QtCore.Signal(str)
+    
+    def __init__(self, stack):
+        super().__init__()
+        
+        self.stack = stack
+        self.id_rotina_atual = None
+        
+        self.layout = QtWidgets.QGridLayout(self)
+        self.layout.setSpacing(0)
+        self.layout.setContentsMargins(0,0,0,0)
+        
+        # ---------- Título ----------
+        
+        self.titulo = QtWidgets.QLabel("Rotina !!")
+        self.titulo.setObjectName("titulo_rotinas")
+        self.titulo.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.layout.addWidget(self.titulo, 0, 1, 1, 2)
+        
+        # --------- Botão ( Voltar ) ----------
+        
+        self.btn_voltar = QtWidgets.QPushButton("Voltar")
+        self.btn_voltar.setObjectName("btn_voltar")
+        self.btn_voltar.clicked.connect(self.voltar_para_lista)
+        self.layout.addWidget(self.btn_voltar, 0, 3)
+        
+        # --------- Temas ----------
+        
+        self.temas = QtWidgets.QComboBox()
+        self.temas.addItems(["dark", "light"])
+        self.temas.setObjectName("temas")
+        self.temas.setMinimumHeight(50)
+        self.temas.setMinimumWidth(60)
+        self.temas.currentTextChanged.connect(self.tema_alterado.emit)
+        self.layout.addWidget(self.temas, 0, 0)
+        
+        # --------- Frame ( Rotina ) --------
+        
+        self.frame_rotina = QtWidgets.QFrame()
+        self.frame_rotina.setObjectName("frame_rotina")
+        self.frame_rotina.setMinimumHeight(400)
+        self.layout.addWidget(self.frame_rotina, 1, 0 , 2, 4)
+        
+        self.layout_rotina = QtWidgets.QVBoxLayout(self.frame_rotina)
+        self.layout_rotina.setContentsMargins(0,0,0,0)
+        self.layout_rotina.setSpacing(0)
+        
+        # --------- Botão ( Salvar Rotina ) ---------
+        
+        self.btn_salvar_rotina = QtWidgets.QPushButton("Salvar Rotina")
+        self.btn_salvar_rotina.setObjectName("btn_salvar_rotina")
+        self.btn_salvar_rotina.setMinimumHeight(40)
+        self.btn_salvar_rotina.setMaximumHeight(50)
+        self.btn_salvar_rotina.setMinimumWidth(150)
+        self.btn_salvar_rotina.clicked.connect(self.salvar_rotina)
+        self.layout.addWidget(self.btn_salvar_rotina, 3, 0)
+        
+        # --------- Botão ( Limpar Rotina ) ---------
+        
+        self.btn_limpar_rotina = QtWidgets.QPushButton("Limpar Rotina")
+        self.btn_limpar_rotina.setObjectName("btn_limpar_rotina")
+        self.btn_limpar_rotina.setMinimumHeight(40)
+        self.btn_limpar_rotina.setMaximumHeight(50)
+        self.btn_limpar_rotina.setMinimumWidth(150)
+        self.btn_limpar_rotina.clicked.connect(self.limpar_rotina)
+        self.layout.addWidget(self.btn_limpar_rotina, 3, 3)
+        
+        # ---------- Chamada da função ----------
+        
+        self.mostrar_rotina()
+ 
+    # ---------- Funções ----------
+    
+    # --------- Trocar Tela ----------
+    
+    def voltar_para_lista(self):
+        self.stack.setCurrentIndex(1)
+     
+    # --------- Pegar id da rotina ----------
+    
+    def pegar_id_rotina(self, id_rotina):
+        self.id_rotina_atual = id_rotina
+        self.mostrar_rotina()
+     
+    # --------- Limpar Layout ----------
+    
+    def limpar_layout(self,layout):
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+            elif item.layout() is not None:
+                self.limpar_layout(item.layout())
+            
+    # --------- Mostrar Rotina ----------
+        
+    def mostrar_rotina(self):
+        
+        if self.id_rotina_atual is None:
+            return
+        self.limpar_layout(self.layout_rotina)
+        
+        cabecalho = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
+        
+        header = ["6h", "8h", "10h", "12h", "14h", "16h", "18h", "20h", "22h", "24h"]
+        
+        # -------- Tabela ( Rotina ) --------
+        
+        self.tabela_rotina = QtWidgets.QTableWidget(10, len(cabecalho))
+        self.tabela_rotina.setObjectName("tabela_rotina")
+        self.tabela_rotina.setHorizontalHeaderLabels(cabecalho)
+        self.tabela_rotina.setWordWrap(True)
+        self.tabela_rotina.setTextElideMode(QtCore.Qt.TextElideMode.ElideNone)
+        self.tabela_rotina.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self.tabela_rotina.setVerticalHeaderLabels(header)
+        self.tabela_rotina.verticalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
+        
+        try:
+            
+            cursor.execute(f"SELECT segunda, terca, quarta, quinta, sexta, sabado, domingo FROM lista_rotinas_{int(self.id_rotina_atual)};")
+            
+            valores =  cursor.fetchall()
+            
+            for i, linha in enumerate(valores):
+                for j,valor in enumerate(linha):
+                    texto = "" if valor is None else str(valor)
+                    editor = QtWidgets.QTextEdit()
+                    editor.setObjectName("celula_rotina")
+                    editor.setPlainText(texto)
+                    editor.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+                    editor.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+                    editor.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+                    editor.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.WidgetWidth)
+                    self.tabela_rotina.setCellWidget(i, j, editor)
+                    
+            
+        except sqlite3.Error as e:
+            QtWidgets.QMessageBox
+        
+        self.layout_rotina.addWidget(self.tabela_rotina)
+            
+    # --------- Salvar Rotina ----------
+    def salvar_rotina(self):
+        
+        for linha_index in range(self.tabela_rotina.rowCount()):
+            id_linha = linha_index + 1
+            valores_da_linha = []
+            
+            for coluna in range(7):
+                editor = self.tabela_rotina.cellWidget(linha_index, coluna)
+                texto = editor.toPlainText() if editor else ""
+                valores_da_linha.append(texto)
+            
+            try:
+                query = f'''UPDATE lista_rotinas_{int(self.id_rotina_atual)} SET 
+                    segunda = ?, terca = ?, quarta = ?, quinta = ?, sexta = ?, sabado = ?, domingo = ? WHERE id = ? ;'''
+                
+                dados_query = valores_da_linha + [id_linha]
+                
+                cursor.execute(query, dados_query)
+                
+                conexao.commit()
+                
+        
+
+            
+            except sqlite3.Error as e:
+                conexao.rollback()
+                QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao salvar a rotina: {e}")
+                return
+            
+        QtWidgets.QMessageBox.information(self, "Sucesso", "Rotina salva com sucesso!")
+    
+    # -------- Limpar Rotina --------
+    
+    def limpar_rotina(self):
+        
+        valores_input = {
+            "Não" : False,
+            "Sim" : True
+        }
+        
+        valor, verificacao = QtWidgets.QInputDialog.getItem(self,
+                "Confirmação",
+                "Quer mesmo apagar a rotina ?",
+                list(valores_input.keys()),
+                0,
+                False
+                )
+        
+        if not verificacao:
+            return
+        
+        valor = valores_input[valor]
+        
+        if valor == False:
+            return
+        elif valor == True:
+            for id in range(11):
+                try:
+                    cursor.execute(f'''UPDATE lista_rotinas_{int(self.id_rotina_atual)} SET segunda = NULL, terca = NULL, quarta = NULL, quinta = NULL, sexta = NULL, sabado = NULL, domingo = NULL WHERE id = ?''' , (id,))
+                    conexao.commit()
+                except sqlite3.Error as e:
+                    QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao limpar a rotina: {e}")
+                    return
+                        
+            QtWidgets.QMessageBox.information(self, "Sucesso", "Rotina limpa com sucesso!")
+                
+            self.mostrar_rotina()
+        else:
+            return
+    
 # ---------- Tela Principal ----------
 
 class tela_principal(QtWidgets.QMainWindow):
@@ -969,20 +1482,24 @@ class tela_principal(QtWidgets.QMainWindow):
         self.tela_lista = tela_lista(self.stack)
         self.tela_metas = tela_metas(self.stack)
         self.tela_criacao = tela_criacao(self.stack)
+        self.tela_rotinas = tela_rotinas(self.stack)
         
         self.stack.addWidget(self.tela_inicial)
         self.stack.addWidget(self.tela_lista)
         self.stack.addWidget(self.tela_metas)
         self.stack.addWidget(self.tela_criacao)
+        self.stack.addWidget(self.tela_rotinas)
         
         self.stack.setCurrentIndex(0)
         
-        for tela in (self.tela_inicial, self.tela_lista, self.tela_metas, self.tela_criacao):
+        for tela in (self.tela_inicial, self.tela_lista, self.tela_metas, self.tela_criacao, self.tela_rotinas):
             tela.tema_alterado.connect(self.trocar_tema)
 
         self.trocar_tema("dark")
         
         self.tela_lista.lista_atual.connect(self.tela_metas.pegar_id_lista)
+        
+        self.tela_lista.rotina_atual.connect(self.tela_rotinas.pegar_id_rotina)
         
     # ---------- Funções ----------
     
@@ -1005,17 +1522,17 @@ class tela_principal(QtWidgets.QMainWindow):
         with open(caminho_qss, "r", encoding="utf-8") as arquivo:
             self.setStyleSheet(arquivo.read())  
 
-        for tela in (self.tela_inicial, self.tela_lista, self.tela_metas, self.tela_criacao):
+        for tela in (self.tela_inicial, self.tela_lista, self.tela_metas, self.tela_criacao, self.tela_rotinas):
             combo = tela.temas
             combo.blockSignals(True)
             combo.setCurrentText(tema)
-            combo.blockSignals(False)
-       
+            combo.blockSignals(False) 
+
 # ---------- Main ----------
            
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
-    app.setApplicationName("ListaDeMetas")
+    app.setApplicationName("ListaDeObjetivos")
     janela = tela_principal()
     janela.show()
     sys.exit(app.exec())
