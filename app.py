@@ -1216,6 +1216,7 @@ class tela_criacao(QtWidgets.QWidget):
             
             if not metas:
                 QtWidgets.QMessageBox.critical(self, "Erro", "Adicione pelo menos uma meta.")
+                return
             
             try:
                 
