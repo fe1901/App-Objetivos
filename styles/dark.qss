@@ -271,11 +271,65 @@ QLineEdit#input_titulo_lista{
     background-color: #141e7c;
 }
 
-QTextEdit#input_meta{
+QFrame#frame_scroll_meta{
     color: #ffffff;
     font-size: 16px;
     background-color: #141e7c;
+}
 
+QScrollBar:vertical{
+    background: transparent;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical{
+    background-color: #131630;
+    border: 1px solid black;
+    border-radius: 5px;
+    min-height: 10px;
+}
+
+QScrollBar::sub-line:vertical{
+    background-color: #131630;
+    border: 1px solid black;
+    border-top-left-radius: 5px;
+    border-top-right-radius: 5px;
+}
+
+QScrollBar::add-line:vertical{
+    background-color: #131630;
+    border: 1px solid black;
+    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
+}
+
+QFrame#frame_nova_meta{
+    background-color: #131630;
+    border-radius: 3px;
+
+}
+
+QLabel#titulo_nova_meta{
+    background-color: #131630;
+    color: #ffffff;
+    font-size: 20px;
+}
+
+QLineEdit#input_nova_meta{
+    background-color: #141e7c;
+    color: #ffffff;
+    font-size: 16px;
+    border-radius: 3px;
+}
+
+QPushButton#btn_nova_meta_criacao{
+    background-color: #131630;
+    color: #faf9f9;
+    font-size: 15pxpx;
+    margin-right: 10px;
+    margin-bottom: 8px;
+    border: 1px solid black;
+    border-radius: 2px;
 }
 
 QDateEdit#input_prazo{
@@ -373,6 +427,13 @@ QTextEdit#celula_rotina{
     border: none;
 }
 
+QTextEdit#celula_rotina_hoje{
+    background-color: #1b27cd;
+    font-size: 12px;
+    color: #ffffff;
+    border: none;
+}
+
 QPushButton#btn_salvar_rotina{
     background-color: #1b27cd;
     color: #000000;
@@ -384,6 +445,16 @@ QPushButton#btn_salvar_rotina{
 }
 
 QPushButton#btn_limpar_rotina{
+    background-color: #1b27cd;
+    color: #000000;
+    font-size: 18px;
+    margin-bottom: 5px;
+    margin-right: 10px;
+    border: 1px solid black;
+    border-radius: 2px;
+}
+
+QPushButton#btn_editar_horarios{
     background-color: #1b27cd;
     color: #000000;
     font-size: 18px;

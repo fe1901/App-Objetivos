@@ -1019,7 +1019,8 @@ class tela_criacao(QtWidgets.QWidget):
             "Metas": "metas",
             "Rotinas": "rotinas"
         }
-    
+        self.lista_input = []
+        
         self.layout = QtWidgets.QGridLayout(self)
         self.layout.setSpacing(0)
         self.layout.setContentsMargins(0,0,0,0)
@@ -1073,12 +1074,70 @@ class tela_criacao(QtWidgets.QWidget):
         self.input_tipo_lista.currentTextChanged.connect(self.travar_destravar_campos)
         self.layout_criacao.addRow("Tipo de Lista:", self.input_tipo_lista)
         
-        # ---------- Campo ( Metas da Lista ) ----------
+        # ---------- Scroll ( Metas ) ----------
         
-        self.input_meta = QtWidgets.QTextEdit()
-        self.input_meta.setObjectName("input_meta")
-        self.input_meta.setPlaceholderText("Digite as metas da lista, separadas por vírgula")
-        self.layout_criacao.addRow("Metas da Lista:", self.input_meta)
+        self.scroll_meta = QtWidgets.QScrollArea()
+        self.scroll_meta.setObjectName("scroll_meta")
+        self.scroll_meta.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_meta.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scroll_meta.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.scroll_meta.setMinimumHeight(250)
+        self.scroll_meta.setWidgetResizable(True)
+        self.layout_criacao.addRow("Metas: ",self.scroll_meta)
+        
+        # ---------- Frame ( Metas ) --------
+        
+        self.frame_scroll_meta = QtWidgets.QFrame()
+        self.frame_scroll_meta.setObjectName("frame_scroll_meta")
+        self.scroll_meta.setWidget(self.frame_scroll_meta)
+        
+        self.layout_meta = QtWidgets.QVBoxLayout(self.frame_scroll_meta)
+        self.layout_meta.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
+        self.layout_meta.setSpacing(20)
+        
+    
+        # ---------- Frame ( Nova Meta ) --------
+            
+        self.frame_nova_meta = QtWidgets.QFrame()
+        self.frame_nova_meta.setObjectName("frame_nova_meta")
+        self.frame_nova_meta.setMinimumHeight(80)
+        self.frame_nova_meta.setMaximumHeight(100)
+        self.frame_nova_meta.setMaximumWidth(800)
+        self.frame_nova_meta.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Minimum,
+        )
+        self.layout_meta.addWidget(self.frame_nova_meta)
+        
+        self.layout_nova_meta = QtWidgets.QVBoxLayout(self.frame_nova_meta)
+        
+        # ---------- Titulo ( Nova meta ) ---------
+        
+        self.titulo_nova_meta = QtWidgets.QLabel(f"Meta {1}")
+        self.titulo_nova_meta.setObjectName("titulo_nova_meta")
+        self.layout_nova_meta.addWidget(self.titulo_nova_meta, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        
+        # ---------- Campo ( Nova meta ) ---------
+        
+        input_nova_meta = QtWidgets.QLineEdit()
+        input_nova_meta.setObjectName("input_nova_meta")
+        input_nova_meta.setMinimumHeight(30)
+        input_nova_meta.setMaximumHeight(40)
+        input_nova_meta.setMinimumWidth(200)
+        input_nova_meta.setPlaceholderText("Insira sua nova meta")
+        self.layout_nova_meta.addWidget(input_nova_meta)
+        self.lista_input.append(input_nova_meta)
+            
+        # ---------- Botão ( Nova meta ) --------
+        
+        self.btn_nova_meta_criacao = QtWidgets.QPushButton("Nova Meta")
+        self.btn_nova_meta_criacao.setObjectName("btn_nova_meta_criacao")
+        self.btn_nova_meta_criacao.setMinimumWidth(150)
+        self.btn_nova_meta_criacao.setMaximumWidth(300)
+        self.btn_nova_meta_criacao.setMinimumHeight(50)
+        self.btn_nova_meta_criacao.setMaximumHeight(80)
+        self.btn_nova_meta_criacao.clicked.connect(self.criar_meta_nova)
+        self.layout_meta.addWidget(self.btn_nova_meta_criacao, alignment=QtCore.Qt.AlignmentFlag.AlignBottom | QtCore.Qt.AlignmentFlag.AlignHCenter)
         
         # ---------- Campo ( Prazo ) ----------
             
@@ -1105,18 +1164,25 @@ class tela_criacao(QtWidgets.QWidget):
         self.btn_limpar.clicked.connect(self.limpar_campos)
         self.layout.addWidget(self.btn_limpar, 5, 2)
 
-        # --------- Funções ----------
-        # --------- Trocar Tela ----------
+    # --------- Funções ----------
+    # --------- Trocar Tela ----------
         
     def voltar_para_inicial(self):
         self.stack.setCurrentIndex(0) 
         
     # ---------- Funções de Limpeza ----------
         
-    def limpar_campos(self):
+    def limpar_campos(self): 
         self.input_titulo_lista.clear()
-        self.input_meta.clear()
         self.input_prazo.setDate(QtCore.QDate.currentDate())
+        
+        for i in range(self.layout_meta.count() - 2, 0, -1):
+            item = self.layout_meta.takeAt(i)
+            if item is not None and item.widget() is not None:
+                item.widget().deleteLater()
+            
+        self.lista_input = self.lista_input[:1]
+        self.lista_input[0].clear()
         
     # ----------- Validar Campos ----------
         
@@ -1143,10 +1209,9 @@ class tela_criacao(QtWidgets.QWidget):
         
         tipo = self.tipos_lista[self.input_tipo_lista.currentText()]
         
-        
         if tipo == "metas":
             titulo = self.input_titulo_lista.text().strip()
-            metas = self.input_meta.toPlainText().split(",")
+            metas = [c.text().strip() for c in self.lista_input if c.text().strip()]
             prazo = self.input_prazo.date().toString("yyyy-MM-dd")
             
             try:
@@ -1161,8 +1226,7 @@ class tela_criacao(QtWidgets.QWidget):
                         INSERT INTO metas (titulo, prazo) VALUES (?, ?);
                     """, (titulo, prazo))
                     
-                    cursor.execute("SELECT id FROM metas WHERE titulo = ?", (titulo,))
-                    id_lista = cursor.fetchone()[0]
+                    id_lista = cursor.lastrowid
                     
                     cursor.execute(f"""
                         CREATE TABLE IF NOT EXISTS lista_{id_lista} (
@@ -1182,6 +1246,7 @@ class tela_criacao(QtWidgets.QWidget):
                     conexao.commit()
                     
                     QtWidgets.QMessageBox.information(self, "Sucesso", "Lista de metas criada com sucesso!")
+                    
                 else:
                     QtWidgets.QMessageBox.critical(self, "Erro", "Já existe uma lista com esse nome")
                     return
@@ -1193,17 +1258,22 @@ class tela_criacao(QtWidgets.QWidget):
             titulo = self.input_titulo_lista.text().strip()
             
             try:
+                cursor.execute("SELECT COUNT(*) FROM rotinas WHERE titulo = ?", (titulo,))
+                if cursor.fetchone()[0] != 0:
+                    QtWidgets.QMessageBox.critical(self, "Erro", "Já existe uma rotina com esse nome.")
+                    return
+                
                 cursor.execute("""
                     INSERT INTO rotinas (titulo) VALUES (?);
                 """, (titulo,))
                 
-                cursor.execute("SELECT id FROM rotinas WHERE titulo = ?", (titulo,))
-                id_lista = cursor.fetchone()[0]
+                id_rotina = cursor.lastrowid
                 
                 cursor.execute(f"""
-                    CREATE TABLE IF NOT EXISTS lista_rotinas_{id_lista} (
+                    CREATE TABLE IF NOT EXISTS lista_rotinas_{id_rotina} (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         id_rotina INTEGER,
+                        horas INTEGER,
                         segunda TEXT NULL,
                         terca TEXT NULL,
                         quarta TEXT NULL,
@@ -1217,8 +1287,8 @@ class tela_criacao(QtWidgets.QWidget):
                 
                 for i in range(10):
                     cursor.execute(f"""
-                        INSERT INTO lista_rotinas_{id_lista} (id_rotina) VALUES (?);
-                    """, (id_lista,))
+                        INSERT INTO lista_rotinas_{id_rotina} (id_rotina, horas) VALUES (?, ?);
+                    """, (id_rotina, (6 + 2 * i) % 24))
                 
                 conexao.commit()
                 
@@ -1226,7 +1296,7 @@ class tela_criacao(QtWidgets.QWidget):
                 
             except sqlite3.Error as e:
                 QtWidgets.QMessageBox.critical(self, "Erro", f"Erro ao criar a lista: {e}")
-                print(f"Erro ao criar a lista: {e}")
+                conexao.rollback()
                 return
         else:
             QtWidgets.QMessageBox.critical(self, "Erro", "Tipo de lista inválido.")
@@ -1239,13 +1309,52 @@ class tela_criacao(QtWidgets.QWidget):
     
     def travar_destravar_campos(self, texto):
         if texto == "Metas":
-            self.input_meta.setReadOnly(False)
+            self.scroll_meta.setEnabled(True)
             self.input_prazo.setReadOnly(False)
         elif texto == "Rotinas":
-            self.input_meta.setReadOnly(True)
+            self.scroll_meta.setEnabled(False)
             self.input_prazo.setReadOnly(True)
         else:
             return
+
+    # ----------- Criar meta nova ----------
+    
+    def criar_meta_nova(self):
+        # ---------- Frame ( Nova Meta ) --------
+                    
+        frame_nova_meta = QtWidgets.QFrame()
+        frame_nova_meta.setObjectName("frame_nova_meta")
+        frame_nova_meta.setMinimumHeight(80)
+        frame_nova_meta.setMaximumHeight(100)
+        frame_nova_meta.setMaximumWidth(800)
+        frame_nova_meta.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Minimum,
+        )
+        pos = self.layout_meta.indexOf(self.btn_nova_meta_criacao)
+        self.layout_meta.insertWidget(pos,frame_nova_meta)
+        
+        layout_nova_meta = QtWidgets.QVBoxLayout(frame_nova_meta)
+        
+        # ---------- Titulo ( Nova meta ) ---------
+        
+        titulo_nova_meta = QtWidgets.QLabel(f"Meta {len(self.lista_input) + 1}")
+        titulo_nova_meta.setObjectName("titulo_nova_meta")
+        layout_nova_meta.addWidget(titulo_nova_meta, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        
+        # ---------- Campo ( Nova meta ) ---------
+        
+        input_nova_meta = QtWidgets.QLineEdit()
+        input_nova_meta.setObjectName("input_nova_meta")
+        input_nova_meta.setMinimumHeight(30)
+        input_nova_meta.setMaximumHeight(40)
+        input_nova_meta.setMinimumWidth(200)
+        input_nova_meta.setPlaceholderText("Insira sua nova meta")
+        layout_nova_meta.addWidget(input_nova_meta)
+
+        self.lista_input.append(input_nova_meta)
+        
+
 # ---------- Tela Rotinas -----------
 
 class tela_rotinas(QtWidgets.QWidget):
@@ -1263,7 +1372,7 @@ class tela_rotinas(QtWidgets.QWidget):
         
         # ---------- Título ----------
         
-        self.titulo = QtWidgets.QLabel("Rotina !!")
+        self.titulo = QtWidgets.QLabel(f"Rotina !! - Hoje é {self.pegar_dia()}")
         self.titulo.setObjectName("titulo_rotinas")
         self.titulo.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         self.layout.addWidget(self.titulo, 0, 1, 1, 2)
@@ -1316,6 +1425,16 @@ class tela_rotinas(QtWidgets.QWidget):
         self.btn_limpar_rotina.clicked.connect(self.limpar_rotina)
         self.layout.addWidget(self.btn_limpar_rotina, 3, 3)
         
+        # ---------- Botão ( Editar Horarios) --------
+        
+        self.btn_editar_horarios = QtWidgets.QPushButton("Editar Horarios")
+        self.btn_editar_horarios.setObjectName("btn_editar_horarios")
+        self.btn_editar_horarios.setMinimumHeight(40)
+        self.btn_editar_horarios.setMaximumHeight(50)
+        self.btn_editar_horarios.setMinimumWidth(150)
+        self.btn_editar_horarios.clicked.connect(self.editar_horarios)
+        self.layout.addWidget(self.btn_editar_horarios, 3, 2)
+                
         # ---------- Chamada da função ----------
         
         self.mostrar_rotina()
@@ -1343,18 +1462,101 @@ class tela_rotinas(QtWidgets.QWidget):
                 widget.deleteLater()
             elif item.layout() is not None:
                 self.limpar_layout(item.layout())
+     
+    # --------- Editar horarios ---------
+    
+    def editar_horarios(self):
+        
+        horarios = {
+            "00h" : 0,
+            "01h" : 1,
+            "02h" : 2,
+            "03h" : 3,
+            "04h" : 4,
+            "05h": 5,
+            "06h": 6,
+            "07h": 7,
+            "08h": 8,
+            "09h": 9,
+            "10h": 10,
+            "11h": 11,
+            "12h": 12,
+            "13h": 13,
+            "14h": 14,
+            "15h": 15,
+            "16h": 16,
+            "17h": 17,
+            "18h": 18,
+            "19h": 19,
+            "20h": 20,
+            "21h": 21,
+            "22h": 22,
+            "23h": 23,
+                 
+        }
+        
+        horario, verificacao = QtWidgets.QInputDialog.getItem(self,
+        "Horario novo",
+        "Coloque o novo horario de inicio: ",
+        list(horarios.keys()),
+        0,
+        False
+        )
+        
+        if not verificacao:
+            return
+        
+        horario = horarios[horario]
+        try:
             
+            for hora in range(10):
+                valor = (horario + 2 * hora) % 24
+                    
+                cursor.execute(f"UPDATE lista_rotinas_{int(self.id_rotina_atual)} SET horas = ? WHERE id = ? ;", (valor, hora + 1)) 
+
+            conexao.commit()
+            
+        except (ValueError, sqlite3.Error) as e :
+            QtWidgets.QMessageBox.critical(self, "Erro", f"Erro a atulizar os horarios: {e}")
+            return
+            
+        self.mostrar_rotina()
+        
+    # --------- Pegar horarios --------
+    
+    def pegar_horarios(self):
+        try:
+            cursor.execute(f"SELECT horas FROM lista_rotinas_{int(self.id_rotina_atual)}")
+            
+            lista = [f"{hora[0]}h".zfill(3) for hora in cursor.fetchall()]
+            
+            return lista
+        
+        except (ValueError, sqlite3.Error)  as e :
+            QtWidgets.QMessageBox.critical(self, "Erro", "Erro ao pegar os horarios")
+            return
+    
+    # --------- Pegar dia ---------
+    
+    def pegar_dia(self):
+        num = date.today().weekday()
+        
+        lista = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
+        
+        return lista[num]
+       
     # --------- Mostrar Rotina ----------
         
     def mostrar_rotina(self):
         
         if self.id_rotina_atual is None:
             return
+        
         self.limpar_layout(self.layout_rotina)
         
         cabecalho = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
         
-        header = ["6h", "8h", "10h", "12h", "14h", "16h", "18h", "20h", "22h", "24h"]
+        header = self.pegar_horarios()
         
         # -------- Tabela ( Rotina ) --------
         
@@ -1373,17 +1575,32 @@ class tela_rotinas(QtWidgets.QWidget):
             
             valores =  cursor.fetchall()
             
+            num = date.today().weekday()
+            
+            
+            
             for i, linha in enumerate(valores):
                 for j,valor in enumerate(linha):
-                    texto = "" if valor is None else str(valor)
-                    editor = QtWidgets.QTextEdit()
-                    editor.setObjectName("celula_rotina")
-                    editor.setPlainText(texto)
-                    editor.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-                    editor.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-                    editor.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-                    editor.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.WidgetWidth)
-                    self.tabela_rotina.setCellWidget(i, j, editor)
+                    if num == j:
+                        texto = "" if valor is None else str(valor)
+                        editor = QtWidgets.QTextEdit()
+                        editor.setObjectName("celula_rotina_hoje")
+                        editor.setPlainText(texto)
+                        editor.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+                        editor.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+                        editor.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+                        editor.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.WidgetWidth)
+                        self.tabela_rotina.setCellWidget(i, j, editor)
+                    else:
+                        texto = "" if valor is None else str(valor)
+                        editor = QtWidgets.QTextEdit()
+                        editor.setObjectName("celula_rotina")
+                        editor.setPlainText(texto)
+                        editor.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+                        editor.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+                        editor.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+                        editor.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.WidgetWidth)
+                        self.tabela_rotina.setCellWidget(i, j, editor)
                     
             
         except sqlite3.Error as e:
