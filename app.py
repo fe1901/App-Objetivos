@@ -1214,6 +1214,9 @@ class tela_criacao(QtWidgets.QWidget):
             metas = [c.text().strip() for c in self.lista_input if c.text().strip()]
             prazo = self.input_prazo.date().toString("yyyy-MM-dd")
             
+            if not metas:
+                QtWidgets.QMessageBox.critical(self, "Erro", "Adicione pelo menos uma meta.")
+            
             try:
                 
                 cursor.execute("""
